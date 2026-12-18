@@ -5,50 +5,210 @@ import { calculateSmartCrop } from "@/lib/engine/smart-crop";
 import { cropAndResizeToTarget } from "@/lib/engine/crop-utils";
 import { refineEdges } from "@/lib/engine/edge-refiner";
 import { replaceBackground } from "@/lib/engine/bg-replacer";
-import { removeBackground } from "@/lib/engine/bg-removal-client";
+import {
+  removeBackground,
+  preloadBackgroundRemoval,
+} from "@/lib/engine/bg-removal-client";
 import { enhanceLighting } from "@/lib/engine/lighting-corrector";
 import { applyNoisewareFilter } from "@/lib/engine/noiseware-filter";
+import {
+  DEFAULT_MANUAL_ADJUSTMENTS,
+  decodeBlobToImageData,
+  renderAdjustedBlob,
+  type ManualAdjustments,
+} from "@/lib/engine/manual-adjustments";
 import type { Area } from "react-easy-crop";
-import { useEditorStore, LOADING_MESSAGES } from "@/store/editor-store";
+import {
+  useEditorStore,
+  DEFAULT_BG_PROGRESS_MESSAGE,
+  type CropTransform,
+} from "@/store/editor-store";
+
+function revokeIfUnused(
+  urlToRevoke: string | null,
+  urlsInUse: Array<string | null>
+) {
+  if (urlToRevoke && !urlsInUse.includes(urlToRevoke)) {
+    URL.revokeObjectURL(urlToRevoke);
+  }
+}
+
+function revokeDeferred(
+  urlToRevoke: string | null,
+  getUrlsInUse: () => Array<string | null>
+) {
+  if (!urlToRevoke) return;
+  requestAnimationFrame(() => {
+    revokeIfUnused(urlToRevoke, getUrlsInUse());
+  });
+}
+
+async function predecodeImageUrl(url: string): Promise<void> {
+  const img = new window.Image();
+  img.src = url;
+  if (typeof img.decode === "function") {
+    await img.decode().catch(() => {});
+  }
+}
+
+interface FilterPipelineOptions {
+  baseForegroundBlob?: Blob | null;
+  isBgRemoved?: boolean;
+  bgColor?: string;
+  isEnhanced?: boolean;
+  isSmoothed?: boolean;
+  manualAdjustments?: ManualAdjustments;
+  reuseAutoCache?: boolean;
+  updateUnenhanced?: boolean;
+}
 
 export function useEditorWorkspace(initialPresetId?: string) {
   const store = useEditorStore();
   const { setSelectedFormat } = store;
   const isMounted = useRef(false);
-  const loadingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const autoImageDataRef = useRef<ImageData | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+  const isManualRunningRef = useRef(false);
+  const pendingManualRef = useRef<ManualAdjustments | null>(null);
+  const pipelineRunIdRef = useRef(0);
 
-  // Initialize format if provided
   useEffect(() => {
     if (initialPresetId) {
       const format = getFormatById(initialPresetId);
       if (format) setSelectedFormat(format);
     }
-  }, [initialPresetId, setSelectedFormat]); // Only on mount/id change
+  }, [initialPresetId, setSelectedFormat]);
 
   useEffect(() => {
     isMounted.current = true;
     return () => {
       isMounted.current = false;
-      if (loadingTimerRef.current) clearInterval(loadingTimerRef.current);
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+      }
     };
   }, []);
 
-  const startLoadingMessages = useCallback(() => {
-    store.setLoadingMsgIndex(0);
-    loadingTimerRef.current = setInterval(() => {
-      const currentIndex = useEditorStore.getState().loadingMsgIndex;
-      if (currentIndex < LOADING_MESSAGES.length - 1) {
-        store.setLoadingMsgIndex(currentIndex + 1);
-      }
-    }, 3000);
-  }, [store]);
-
-  const stopLoadingMessages = useCallback(() => {
-    if (loadingTimerRef.current) {
-      clearInterval(loadingTimerRef.current);
-      loadingTimerRef.current = null;
+  const clearPendingManualDebounce = useCallback(() => {
+    pendingManualRef.current = null;
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
     }
   }, []);
+
+  const runFilterPipeline = useCallback(
+    async (options: FilterPipelineOptions = {}) => {
+      const state = useEditorStore.getState();
+      const isBgRemoved = options.isBgRemoved ?? state.isBgRemoved;
+      const bgColor = options.bgColor ?? state.bgColor;
+      const isEnhanced = options.isEnhanced ?? state.isEnhanced;
+      const isSmoothed = options.isSmoothed ?? state.isSmoothed;
+      const manualAdjustments =
+        options.manualAdjustments ?? state.manualAdjustments;
+      const reuseAutoCache = options.reuseAutoCache ?? false;
+      const { widthPx, heightPx } = state.selectedFormat;
+
+      const runId = ++pipelineRunIdRef.current;
+
+      let rawForegroundBlob: Blob | null =
+        options.baseForegroundBlob ??
+        (isBgRemoved ? state.transparentBlob : null);
+
+      if (!rawForegroundBlob) {
+        if (!state.croppedImageUrl) return;
+        const response = await fetch(state.croppedImageUrl);
+        rawForegroundBlob = await response.blob();
+      }
+
+      const needsAutoWork =
+        (isEnhanced || isSmoothed) &&
+        (!reuseAutoCache || !autoImageDataRef.current);
+
+      if (needsAutoWork) {
+        store.setIsEnhancing(true);
+      }
+
+      try {
+        // Optionally refresh the "before" comparison URL (unfiltered image on current bg)
+        if (options.updateUnenhanced) {
+          const basePreviewBlob = isBgRemoved
+            ? await replaceBackground(rawForegroundBlob, bgColor, widthPx, heightPx)
+            : rawForegroundBlob;
+          const baseUrl = URL.createObjectURL(basePreviewBlob);
+          await predecodeImageUrl(baseUrl);
+          if (!isMounted.current || runId !== pipelineRunIdRef.current) {
+            URL.revokeObjectURL(baseUrl);
+            return;
+          }
+          const prevUnenhanced = useEditorStore.getState().unenhancedImageUrl;
+          store.setUnenhancedImageUrl(baseUrl);
+          revokeDeferred(prevUnenhanced, () => {
+            const cur = useEditorStore.getState();
+            return [cur.unenhancedImageUrl, cur.finalImageUrl, cur.croppedImageUrl, cur.uploadedImageUrl];
+          });
+        }
+
+        // 1. Auto filters — decoded ONCE into ImageData cache so manual drags never re-decode PNG
+        let sourceImageData: ImageData;
+        if (reuseAutoCache && autoImageDataRef.current) {
+          sourceImageData = autoImageDataRef.current;
+        } else {
+          let autoBlob = rawForegroundBlob;
+          if (isEnhanced) {
+            autoBlob = await enhanceLighting(autoBlob);
+          }
+          if (isSmoothed) {
+            store.setIsSmoothing(true);
+            autoBlob = await applyNoisewareFilter(autoBlob);
+            store.setIsSmoothing(false);
+          }
+          const decoded = await decodeBlobToImageData(autoBlob);
+          sourceImageData = decoded.imageData;
+          autoImageDataRef.current = sourceImageData;
+        }
+
+        // 2. Single-pass manual adjustments + optional solid background composite (ONE PNG encode)
+        const finalBlob = await renderAdjustedBlob(
+          sourceImageData,
+          manualAdjustments,
+          isBgRemoved ? { bgColor, width: widthPx, height: heightPx } : undefined
+        );
+
+        if (!isMounted.current || runId !== pipelineRunIdRef.current) {
+          return;
+        }
+
+        // 3. Pre-decode BEFORE swapping src, then revoke old URL on next animation frame (zero flash)
+        const newUrl = URL.createObjectURL(finalBlob);
+        await predecodeImageUrl(newUrl);
+
+        if (!isMounted.current || runId !== pipelineRunIdRef.current) {
+          URL.revokeObjectURL(newUrl);
+          return;
+        }
+
+        const prevFinal = useEditorStore.getState().finalImageUrl;
+        store.setFinalImageUrl(newUrl);
+        revokeDeferred(prevFinal, () => {
+          const cur = useEditorStore.getState();
+          return [cur.finalImageUrl, cur.unenhancedImageUrl, cur.croppedImageUrl, cur.uploadedImageUrl];
+        });
+      } catch (err) {
+        if (!isMounted.current || runId !== pipelineRunIdRef.current) {
+          return;
+        }
+        console.error("Filter pipeline failed:", err);
+        store.setDetectionError("Failed to apply filters. Showing original.");
+        store.setIsSmoothing(false);
+      } finally {
+        if (needsAutoWork && isMounted.current) {
+          store.setIsEnhancing(false);
+        }
+      }
+    },
+    [store]
+  );
 
   const runFaceDetection = useCallback(
     async (objectUrl: string) => {
@@ -56,6 +216,7 @@ export function useEditorWorkspace(initialPresetId?: string) {
       store.setDetectionError(null);
       store.setFaceResult(null);
       store.setCropArea(null);
+      store.setCropTransform(null);
       store.setCroppedImageUrl(null);
 
       try {
@@ -90,7 +251,9 @@ export function useEditorWorkspace(initialPresetId?: string) {
         if (err instanceof FaceDetectionError) {
           store.setDetectionError(err.message);
         } else {
-          store.setDetectionError("An unexpected error occurred during face detection.");
+          store.setDetectionError(
+            "An unexpected error occurred during face detection."
+          );
         }
         store.setStep("upload");
       }
@@ -106,44 +269,15 @@ export function useEditorWorkspace(initialPresetId?: string) {
     [runFaceDetection, store]
   );
 
-  const applyFilters = useCallback(async (baseBlob: Blob, enhancedState: boolean, smoothedState: boolean) => {
-    store.setIsEnhancing(true);
-    try {
-      let currentBlob = baseBlob;
-      if (enhancedState) {
-        currentBlob = await enhanceLighting(currentBlob);
-      }
-      if (smoothedState) {
-        store.setIsSmoothing(true);
-        currentBlob = await applyNoisewareFilter(currentBlob);
-        store.setIsSmoothing(false);
-      }
-      store.setFinalImageUrl(URL.createObjectURL(currentBlob));
-    } catch (err) {
-      console.error("Filter pipeline failed:", err);
-      store.setDetectionError("Failed to apply filters. Showing original.");
-      store.setFinalImageUrl(URL.createObjectURL(baseBlob));
-      store.setIsSmoothing(false);
-    } finally {
-      store.setIsEnhancing(false);
-    }
-  }, [store]);
-
-  const updateFinalImage = useCallback(async (baseBlob: Blob, enhancedState: boolean, smoothedState: boolean) => {
-    const baseUrl = URL.createObjectURL(baseBlob);
-    store.setUnenhancedImageUrl(baseUrl);
-
-    if (enhancedState || smoothedState) {
-      await applyFilters(baseBlob, enhancedState, smoothedState);
-    } else {
-      store.setFinalImageUrl(baseUrl);
-    }
-  }, [applyFilters, store]);
-
   const handleCropComplete = useCallback(
-    async (croppedAreaPixels: Area) => {
+    async (
+      croppedAreaPixels: Area,
+      rotation = 0,
+      cropTransform: CropTransform | null = null
+    ) => {
       if (!store.uploadedImageUrl) return;
 
+      clearPendingManualDebounce();
       store.setStep("processing-crop");
       store.setDetectionError(null);
 
@@ -152,149 +286,199 @@ export function useEditorWorkspace(initialPresetId?: string) {
           store.uploadedImageUrl,
           croppedAreaPixels,
           store.selectedFormat.widthPx,
-          store.selectedFormat.heightPx
+          store.selectedFormat.heightPx,
+          rotation
         );
         const url = URL.createObjectURL(croppedBlob);
 
         if (store.croppedImageUrl) URL.revokeObjectURL(store.croppedImageUrl);
-        if (store.unenhancedImageUrl) URL.revokeObjectURL(store.unenhancedImageUrl);
+        if (store.unenhancedImageUrl)
+          URL.revokeObjectURL(store.unenhancedImageUrl);
         if (store.finalImageUrl) URL.revokeObjectURL(store.finalImageUrl);
-        
+
+        autoImageDataRef.current = null;
         store.setUnenhancedImageUrl(null);
         store.setFinalImageUrl(null);
+        store.setTransparentBlob(null);
+        store.setIsBgRemoved(false);
+        store.setBgProgress(0, DEFAULT_BG_PROGRESS_MESSAGE);
         store.setIsEnhanced(false);
         store.setIsSmoothed(false);
+        store.resetManualAdjustments();
 
+        store.setCropTransform(cropTransform);
         store.setCroppedImageUrl(url);
         store.setStep("upload");
+
+        // Warm up the @imgly model/session in the background while the user reviews the crop
+        void preloadBackgroundRemoval();
       } catch (err) {
         console.error("Cropping failed:", err);
         store.setDetectionError("Failed to crop image. Please try again.");
         store.setStep("cropping");
       }
     },
-    [store]
+    [clearPendingManualDebounce, store]
   );
 
   const handleRemoveBg = useCallback(async () => {
     if (!store.croppedImageUrl) return;
 
+    clearPendingManualDebounce();
     store.setBgProcessing(true);
+    store.setBgProgress(0, DEFAULT_BG_PROGRESS_MESSAGE);
     store.setDetectionError(null);
-    startLoadingMessages();
 
     try {
       const croppedResponse = await fetch(store.croppedImageUrl);
       const croppedBlob = await croppedResponse.blob();
-      const transparentResult = await removeBackground(croppedBlob);
+      const transparentResult = await removeBackground(
+        croppedBlob,
+        ({ percent, message }) => {
+          if (isMounted.current) {
+            store.setBgProgress(percent, message);
+          }
+        }
+      );
 
       if (!isMounted.current) return;
 
+      store.setBgProgress(100, "Refining edges...");
       const refinedResult = await refineEdges(transparentResult);
+      autoImageDataRef.current = null;
       store.setTransparentBlob(refinedResult);
       store.setIsBgRemoved(true);
 
-      const composited = await replaceBackground(
-        refinedResult,
-        store.bgColor,
-        store.selectedFormat.widthPx,
-        store.selectedFormat.heightPx
-      );
-
-      await updateFinalImage(composited, store.isEnhanced, store.isSmoothed);
+      await runFilterPipeline({
+        baseForegroundBlob: refinedResult,
+        isBgRemoved: true,
+        reuseAutoCache: false,
+        updateUnenhanced: true,
+      });
     } catch (err: unknown) {
       console.error("Background removal failed:", err);
-      const message = err instanceof Error ? err.message : "Background removal failed.";
+      const message =
+        err instanceof Error ? err.message : "Background removal failed.";
       store.setDetectionError(message);
     } finally {
       store.setBgProcessing(false);
-      stopLoadingMessages();
+      store.setBgProgress(0, DEFAULT_BG_PROGRESS_MESSAGE);
     }
-  }, [store, startLoadingMessages, stopLoadingMessages, updateFinalImage]);
+  }, [clearPendingManualDebounce, runFilterPipeline, store]);
 
   const handleBgColorChange = useCallback(
     async (color: string) => {
       store.setBgColor(color);
       if (!store.transparentBlob) return;
 
-      try {
-        const composited = await replaceBackground(
-          store.transparentBlob,
-          color,
-          store.selectedFormat.widthPx,
-          store.selectedFormat.heightPx
-        );
-        await updateFinalImage(composited, store.isEnhanced, store.isSmoothed);
-      } catch (err) {
-        console.error("Failed to apply background color:", err);
-      }
+      await runFilterPipeline({
+        baseForegroundBlob: store.transparentBlob,
+        isBgRemoved: true,
+        bgColor: color,
+        reuseAutoCache: true,
+        updateUnenhanced: true,
+      });
     },
-    [store, updateFinalImage]
+    [runFilterPipeline, store]
   );
 
   const handleRestoreOriginal = useCallback(() => {
+    clearPendingManualDebounce();
+    autoImageDataRef.current = null;
     store.setIsBgRemoved(false);
     store.setTransparentBlob(null);
     store.setUnenhancedImageUrl(null);
     store.setFinalImageUrl(null);
-  }, [store]);
+    store.resetManualAdjustments();
+  }, [clearPendingManualDebounce, store]);
 
-  const applyFiltersFromUrl = useCallback(async (enhancedState: boolean, smoothedState: boolean) => {
-    const sourceUrl = store.unenhancedImageUrl || store.croppedImageUrl;
-    if (!sourceUrl) return;
+  const handleToggleEnhance = useCallback(
+    async (state: boolean) => {
+      clearPendingManualDebounce();
+      store.setIsEnhanced(state);
+      store.setDetectionError(null);
+      await runFilterPipeline({
+        isEnhanced: state,
+        reuseAutoCache: false,
+      });
+    },
+    [clearPendingManualDebounce, runFilterPipeline, store]
+  );
 
-    if (!enhancedState && !smoothedState) {
-      store.setFinalImageUrl(sourceUrl);
-      return;
-    }
+  const handleToggleSmooth = useCallback(
+    async (state: boolean) => {
+      clearPendingManualDebounce();
+      store.setIsSmoothed(state);
+      store.setDetectionError(null);
+      await runFilterPipeline({
+        isSmoothed: state,
+        reuseAutoCache: false,
+      });
+    },
+    [clearPendingManualDebounce, runFilterPipeline, store]
+  );
 
-    store.setIsEnhancing(true);
-    store.setDetectionError(null);
+  const flushManualPreview = useCallback(async () => {
+    if (isManualRunningRef.current) return;
+    isManualRunningRef.current = true;
+
     try {
-      const response = await fetch(sourceUrl);
-      const blob = await response.blob();
-      
-      let currentBlob = blob;
-      if (enhancedState) {
-        currentBlob = await enhanceLighting(currentBlob);
+      while (pendingManualRef.current && isMounted.current) {
+        const nextAdjustments = pendingManualRef.current;
+        pendingManualRef.current = null;
+        await runFilterPipeline({
+          manualAdjustments: nextAdjustments,
+          reuseAutoCache: true,
+        });
       }
-      if (smoothedState) {
-        store.setIsSmoothing(true);
-        currentBlob = await applyNoisewareFilter(currentBlob);
-        store.setIsSmoothing(false);
-      }
-      store.setFinalImageUrl(URL.createObjectURL(currentBlob));
-    } catch (err) {
-      console.error("Enhancement failed:", err);
-      store.setDetectionError("Failed to apply filters.");
-      store.setIsSmoothing(false);
     } finally {
-      store.setIsEnhancing(false);
+      isManualRunningRef.current = false;
     }
-  }, [store]);
+  }, [runFilterPipeline]);
 
-  const handleToggleEnhance = useCallback(async (state: boolean) => {
-    store.setIsEnhanced(state);
-    await applyFiltersFromUrl(state, store.isSmoothed);
-  }, [applyFiltersFromUrl, store]);
+  const handleManualAdjustmentChange = useCallback(
+    (key: keyof ManualAdjustments, value: number) => {
+      store.setManualAdjustment(key, value);
+      pendingManualRef.current = useEditorStore.getState().manualAdjustments;
 
-  const handleToggleSmooth = useCallback(async (state: boolean) => {
-    store.setIsSmoothed(state);
-    await applyFiltersFromUrl(store.isEnhanced, state);
-  }, [applyFiltersFromUrl, store]);
+      if (rafIdRef.current === null && !isManualRunningRef.current) {
+        rafIdRef.current = requestAnimationFrame(() => {
+          rafIdRef.current = null;
+          flushManualPreview();
+        });
+      }
+    },
+    [flushManualPreview, store]
+  );
 
-  const previewSrc = store.finalImageUrl || store.croppedImageUrl || store.uploadedImageUrl;
+  const handleResetManualAdjustments = useCallback(() => {
+    clearPendingManualDebounce();
+    store.resetManualAdjustments();
+    void runFilterPipeline({
+      manualAdjustments: { ...DEFAULT_MANUAL_ADJUSTMENTS },
+      reuseAutoCache: true,
+    });
+  }, [clearPendingManualDebounce, runFilterPipeline, store]);
+
+  const previewSrc =
+    store.finalImageUrl || store.croppedImageUrl || store.uploadedImageUrl;
 
   return {
     ...store,
     previewSrc,
     handleImageLoaded,
-    handleStartOver: store.resetEditor,
+    handleStartOver: () => {
+      clearPendingManualDebounce();
+      autoImageDataRef.current = null;
+      store.resetEditor();
+    },
     handleCropComplete,
     handleRemoveBg,
     handleBgColorChange,
     handleRestoreOriginal,
     handleToggleEnhance,
     handleToggleSmooth,
+    handleManualAdjustmentChange,
+    handleResetManualAdjustments,
   };
 }

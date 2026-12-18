@@ -2,35 +2,21 @@ import { Button } from "@/components/ui/Button";
 import { Sparkles } from "lucide-react";
 import { FormatSelector } from "@/components/editor/FormatSelector";
 import { BackgroundPicker } from "@/components/editor/BackgroundPicker";
-import { EnhanceToggle } from "@/components/editor/EnhanceToggle";
-import { NoisewareToggle } from "@/components/editor/NoisewareToggle";
-import { PhotoFormat } from "@/lib/constants/photo-formats";
+import type { PhotoFormat } from "@/lib/constants/photo-formats";
 
-interface EditorSidebarProps {
+interface LeftSidebarProps {
   selectedFormat: PhotoFormat;
   onFormatSelect: (format: PhotoFormat) => void;
-
   croppedImageUrl: string | null;
-
   isBgRemoved: boolean;
   bgProcessing: boolean;
   bgColor: string;
   onRemoveBg: () => void;
   onBgColorChange: (color: string) => void;
   onRestoreOriginal: () => void;
-
-  isEnhanced: boolean;
-  isEnhancing: boolean;
-  onToggleEnhance: (state: boolean) => void;
-
-  isSmoothed: boolean;
-  isSmoothing: boolean;
-  onToggleSmooth: (state: boolean) => void;
-
-  onContinueToExport: () => void;
 }
 
-export function EditorSidebar({
+export function LeftSidebar({
   selectedFormat,
   onFormatSelect,
   croppedImageUrl,
@@ -40,14 +26,7 @@ export function EditorSidebar({
   onRemoveBg,
   onBgColorChange,
   onRestoreOriginal,
-  isEnhanced,
-  isEnhancing,
-  onToggleEnhance,
-  isSmoothed,
-  isSmoothing,
-  onToggleSmooth,
-  onContinueToExport,
-}: EditorSidebarProps) {
+}: LeftSidebarProps) {
   return (
     <div className="space-y-6">
       <section>
@@ -60,7 +39,6 @@ export function EditorSidebar({
         />
       </section>
 
-      {/* Background Settings — shown after crop */}
       {croppedImageUrl && (
         <section className="animate-in fade-in slide-in-from-left-4 duration-500 delay-200">
           <div className="flex items-center justify-between mb-3">
@@ -94,31 +72,6 @@ export function EditorSidebar({
               />
             )}
           </div>
-        </section>
-      )}
-
-      {/* Enhance Toggle */}
-      {croppedImageUrl && (
-        <section className="animate-in fade-in slide-in-from-left-4 duration-500 delay-300 flex flex-col gap-4">
-          <EnhanceToggle
-            isEnhanced={isEnhanced}
-            onToggle={onToggleEnhance}
-            isProcessing={isEnhancing && !isSmoothing}
-          />
-          <NoisewareToggle
-            isSmoothed={isSmoothed}
-            onToggle={onToggleSmooth}
-            isProcessing={isSmoothing}
-          />
-        </section>
-      )}
-
-      {/* Export Action */}
-      {croppedImageUrl && (
-        <section className="pt-4 border-t border-border/50 animate-in fade-in slide-in-from-left-4 duration-500 delay-500">
-          <Button className="w-full" onClick={onContinueToExport}>
-            Continue to Export
-          </Button>
         </section>
       )}
     </div>

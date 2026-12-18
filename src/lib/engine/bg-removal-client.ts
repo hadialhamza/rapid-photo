@@ -1,49 +1,87 @@
-const MAX_RETRIES = 3;
-const RETRY_DELAY_MS = 2000;
+import type { Config } from "@imgly/background-removal";
 
-// Send a cropped image to the server for background removal
-export async function removeBackground(imageBlob: Blob): Promise<Blob> {
-  let lastError = "";
+export type BgRemovalProgressCallback = (progress: {
+  percent: number;
+  message: string;
+}) => void;
 
-  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-    const formData = new FormData();
-    formData.append("image", imageBlob, "photo.png");
+const PROGRESS_LABELS: Record<string, string> = {
+  "fetch:model": "Downloading AI model...",
+  "fetch:wasm": "Loading image processor...",
+  "compute:inference": "Removing background...",
+};
 
-    const response = await fetch("/api/remove-bg", {
-      method: "POST",
-      body: formData,
-    });
+// Shared base config so preload() and removeBackground() hit the exact same
+// memoized ONNX InferenceSession key (JSON.stringify(config)) inside @imgly.
+export const IMGLY_BASE_CONFIG: Omit<Config, "progress"> = {
+  // Official default: 'isnet_fp16' (options: 'isnet', 'isnet_fp16', 'isnet_quint8')
+  model: "isnet_fp16",
+  // Prefer WebGPU when available; automatically falls back to CPU WASM otherwise.
+  device: "gpu",
+  // Offload inference to a Web Worker when WebGPU is active so the UI stays responsive.
+  proxyToWorker: true,
+  // Default publicPath automatically uses https://staticimgly.com/@imgly/background-removal-data/1.7.0/dist/
+  output: {
+    format: "image/png",
+    quality: 1.0,
+  },
+};
 
-    // Return the transparent PNG blob
-    if (response.ok) {
-      return response.blob();
-    }
-
-    const responseText = await response.text().catch(() => "");
-    let errorData: { error?: string } = {};
-    try {
-      errorData = JSON.parse(responseText);
-      lastError = errorData.error || `Server error (${response.status})`;
-    } catch {
-      lastError = `Server error (${response.status}). Please try again.`;
-    }
-
-    if (response.status === 429) {
-      throw new Error(lastError || "All API limits reached. Please contact support.");
-    }
-    
-    // For 5xx errors we might want to retry
-    if (response.status >= 500 && attempt < MAX_RETRIES - 1) {
-      await sleep(RETRY_DELAY_MS);
-      continue;
-    }
-
-    break;
+export function formatProgressMessage(key: string): string {
+  for (const [prefix, label] of Object.entries(PROGRESS_LABELS)) {
+    if (key.startsWith(prefix)) return label;
   }
-
-  throw new Error(lastError || "Background removal failed.");
+  if (key.startsWith("fetch:")) return "Preparing AI assets...";
+  if (key.startsWith("compute:")) return "Processing image...";
+  return "Removing background...";
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Warm up the @imgly/background-removal model & ONNX InferenceSession in the background.
+ * Safe to call opportunistically; errors are swallowed so preloading never disrupts the UI.
+ */
+export async function preloadBackgroundRemoval(): Promise<void> {
+  try {
+    const { preload } = await import("@imgly/background-removal");
+    await preload({ ...IMGLY_BASE_CONFIG });
+  } catch (error) {
+    console.warn("Background removal preload skipped:", error);
+  }
+}
+
+/**
+ * Remove the background from an image blob entirely on the client side
+ * using @imgly/background-removal (WebGPU when available, WASM fallback).
+ */
+export async function removeBackground(
+  imageBlob: Blob,
+  onProgress?: BgRemovalProgressCallback
+): Promise<Blob> {
+  try {
+    const { removeBackground: imglyRemoveBackground } = await import(
+      "@imgly/background-removal"
+    );
+
+    const resultBlob = await imglyRemoveBackground(imageBlob, {
+      ...IMGLY_BASE_CONFIG,
+      progress: (key: string, current: number, total: number) => {
+        if (!onProgress) return;
+        const percent =
+          total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 0;
+        onProgress({
+          percent,
+          message: formatProgressMessage(key),
+        });
+      },
+    });
+
+    return resultBlob;
+  } catch (error) {
+    console.error("Client-side background removal error:", error);
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Background removal failed. Please try again.";
+    throw new Error(message);
+  }
 }

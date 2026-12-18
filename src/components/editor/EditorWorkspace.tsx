@@ -2,7 +2,8 @@
 
 import React from "react";
 import { EditorToolbar } from "@/components/editor/EditorToolbar";
-import { EditorSidebar } from "@/components/editor/EditorSidebar";
+import { LeftSidebar } from "@/components/editor/LeftSidebar";
+import { RightSidebar } from "@/components/editor/RightSidebar";
 import { FinalPreview } from "@/components/editor/FinalPreview";
 import { PrintLayoutCart } from "@/components/editor/PrintLayoutCart";
 import { useEditorWorkspace } from "./hooks/useEditorWorkspace";
@@ -23,18 +24,19 @@ export function EditorWorkspace({ initialPresetId }: EditorWorkspaceProps) {
     previewSrc,
     faceResult,
     cropArea,
+    cropTransform,
     imageSize,
     detectionError,
     isBgRemoved,
     bgProcessing,
     bgColor,
-    loadingMsgIndex,
+    bgProgress,
+    bgProgressMessage,
     isEnhanced,
     isEnhancing,
     isSmoothed,
     isSmoothing,
-    finalImageUrl,
-    unenhancedImageUrl,
+    manualAdjustments,
     handleImageLoaded,
     handleStartOver,
     handleCropComplete,
@@ -43,6 +45,8 @@ export function EditorWorkspace({ initialPresetId }: EditorWorkspaceProps) {
     handleRestoreOriginal,
     handleToggleEnhance,
     handleToggleSmooth,
+    handleManualAdjustmentChange,
+    handleResetManualAdjustments,
   } = useEditorWorkspace(initialPresetId);
 
   return (
@@ -67,10 +71,10 @@ export function EditorWorkspace({ initialPresetId }: EditorWorkspaceProps) {
               onStartOver={handleStartOver}
             />
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              {/* Sidebar */}
-              <div className="lg:col-span-1">
-                <EditorSidebar
+            <div className="grid grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)_290px] xl:grid-cols-[300px_minmax(0,1fr)_320px] gap-6">
+              {/* Left Column — Size & Background */}
+              <div className="order-2 lg:order-1">
+                <LeftSidebar
                   selectedFormat={selectedFormat}
                   onFormatSelect={setSelectedFormat}
                   croppedImageUrl={croppedImageUrl}
@@ -80,18 +84,11 @@ export function EditorWorkspace({ initialPresetId }: EditorWorkspaceProps) {
                   onRemoveBg={handleRemoveBg}
                   onBgColorChange={handleBgColorChange}
                   onRestoreOriginal={handleRestoreOriginal}
-                  isEnhanced={isEnhanced}
-                  isEnhancing={isEnhancing}
-                  onToggleEnhance={handleToggleEnhance}
-                  isSmoothed={isSmoothed}
-                  isSmoothing={isSmoothing}
-                  onToggleSmooth={handleToggleSmooth}
-                  onContinueToExport={() => setStep("export")}
                 />
               </div>
 
-              {/* Main Content Area */}
-              <div className="lg:col-span-2">
+              {/* Middle Column — Image Preview (widest) */}
+              <div className="order-1 lg:order-2">
                 <EditorMain
                   step={step}
                   setStep={setStep}
@@ -100,19 +97,35 @@ export function EditorWorkspace({ initialPresetId }: EditorWorkspaceProps) {
                   previewSrc={previewSrc}
                   faceResult={faceResult}
                   cropArea={cropArea}
+                  cropTransform={cropTransform}
                   imageSize={imageSize}
                   detectionError={detectionError}
                   selectedFormat={selectedFormat}
                   isBgRemoved={isBgRemoved}
                   bgProcessing={bgProcessing}
-                  loadingMsgIndex={loadingMsgIndex}
-                  isEnhanced={isEnhanced}
-                  isSmoothed={isSmoothed}
-                  finalImageUrl={finalImageUrl}
-                  unenhancedImageUrl={unenhancedImageUrl}
+                  bgProgress={bgProgress}
+                  bgProgressMessage={bgProgressMessage}
                   handleImageLoaded={handleImageLoaded}
                   handleCropComplete={handleCropComplete}
                   handleStartOver={handleStartOver}
+                />
+              </div>
+
+              {/* Right Column — Auto & Manual Adjustments + Export */}
+              <div className="order-3 lg:order-3">
+                <RightSidebar
+                  croppedImageUrl={croppedImageUrl}
+                  bgProcessing={bgProcessing}
+                  isEnhanced={isEnhanced}
+                  isEnhancing={isEnhancing}
+                  onToggleEnhance={handleToggleEnhance}
+                  isSmoothed={isSmoothed}
+                  isSmoothing={isSmoothing}
+                  onToggleSmooth={handleToggleSmooth}
+                  manualAdjustments={manualAdjustments}
+                  onManualAdjustmentChange={handleManualAdjustmentChange}
+                  onResetManualAdjustments={handleResetManualAdjustments}
+                  onContinueToExport={() => setStep("export")}
                 />
               </div>
             </div>

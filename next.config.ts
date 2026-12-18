@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["@imgly/background-removal", "onnxruntime-web"],
   images: {
     remotePatterns: [
       {
@@ -30,6 +31,33 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // Cross-origin isolation headers for multi-threaded WASM in the editor
+      {
+        source: "/editor",
+        headers: [
+          {
+            key: "Cross-Origin-Opener-Policy",
+            value: "same-origin",
+          },
+          {
+            key: "Cross-Origin-Embedder-Policy",
+            value: "credentialless",
+          },
+        ],
+      },
+      {
+        source: "/editor/:path*",
+        headers: [
+          {
+            key: "Cross-Origin-Opener-Policy",
+            value: "same-origin",
+          },
+          {
+            key: "Cross-Origin-Embedder-Policy",
+            value: "credentialless",
+          },
+        ],
+      },
       // Service worker specific headers — must not be cached
       {
         source: "/sw.js",
@@ -44,7 +72,8 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value: "default-src 'self'; script-src 'self'",
+            value:
+              "default-src 'self'; script-src 'self'; connect-src 'self' https://staticimgly.com",
           },
         ],
       },

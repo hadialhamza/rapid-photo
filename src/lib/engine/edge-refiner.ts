@@ -15,29 +15,46 @@ export async function refineEdges(imageBlob: Blob): Promise<Blob> {
   ctx.drawImage(image, 0, 0);
   const imageData = ctx.getImageData(0, 0, width, height);
   const data = imageData.data;
-  
+
   // Create a copy of the alpha channel for reference during blur
   const originalAlpha = new Uint8ClampedArray(width * height);
   for (let i = 0; i < width * height; i++) {
     originalAlpha[i] = data[i * 4 + 3];
   }
 
-  // 3x3 Box blur on alpha channel
+  // 3x3 Box blur applied only to edge/boundary alpha pixels
+  // (skips solid opaque interior and fully transparent exterior for speed & sharpness)
   for (let y = 1; y < height - 1; y++) {
     for (let x = 1; x < width - 1; x++) {
       const idx = y * width + x;
-      
+      const centerAlpha = originalAlpha[idx];
+
+      let isEdge = centerAlpha > 0 && centerAlpha < 255;
+      if (!isEdge) {
+        // Check 4-connected neighbors first for quick boundary detection
+        if (
+          originalAlpha[idx - 1] !== centerAlpha ||
+          originalAlpha[idx + 1] !== centerAlpha ||
+          originalAlpha[idx - width] !== centerAlpha ||
+          originalAlpha[idx + width] !== centerAlpha ||
+          originalAlpha[idx - width - 1] !== centerAlpha ||
+          originalAlpha[idx - width + 1] !== centerAlpha ||
+          originalAlpha[idx + width - 1] !== centerAlpha ||
+          originalAlpha[idx + width + 1] !== centerAlpha
+        ) {
+          isEdge = true;
+        }
+      }
+
+      if (!isEdge) continue;
+
       let sumAlpha = 0;
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
-          const neighborIdx = (y + dy) * width + (x + dx);
-          sumAlpha += originalAlpha[neighborIdx];
+          sumAlpha += originalAlpha[(y + dy) * width + (x + dx)];
         }
       }
-      
-      const avgAlpha = sumAlpha / 9;
-      // Write back to the image data
-      data[idx * 4 + 3] = avgAlpha;
+      data[idx * 4 + 3] = sumAlpha / 9;
     }
   }
 

@@ -22,16 +22,31 @@
 
 # misc
 .DS_Store
+Thumbs.db
+Desktop.ini
 *.pem
 
-# debug
+# debug & logs
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files (can opt-in for committing templates)
 .env*
+!.env.example
+
+# secrets & credentials
+OAuth_ClientID_Secret.json
+*client_secret*.json
+*.key
+
+# IDE / editors
+.vscode/
+.idea/
+*.swp
+*.swo
 
 # vercel
 .vercel

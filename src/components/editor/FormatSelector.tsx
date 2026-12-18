@@ -17,26 +17,22 @@ export function FormatSelector({
   className,
 }: FormatSelectorProps) {
   return (
-    <div className={cn("grid grid-cols-2 sm:grid-cols-3 gap-3", className)}>
+    <div className={cn("grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2", className)}>
       {SUPPORTED_FORMATS.map((format) => {
         const isSelected = format.id === selectedFormatId;
         return (
           <button
             key={format.id}
+            type="button"
             onClick={() => onSelect(format)}
             className={cn(
-              "relative flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-all duration-200",
+              "flex items-center gap-3 w-full rounded-xl border px-3 py-2.5 text-left transition-colors duration-150 focus:outline-none",
               isSelected
-                ? "border-primary bg-primary/10 ring-1 ring-primary/50"
-                : "border-border bg-surface hover:border-border-hover hover:bg-elevated",
+                ? "border-primary bg-primary/10 ring-1 ring-primary/40"
+                : "border-border bg-surface hover:border-border-hover hover:bg-elevated"
             )}
           >
-            {isSelected && (
-              <div className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary">
-                <Check className="h-3 w-3 text-primary-foreground" />
-              </div>
-            )}
-            <div className="relative h-6 w-8 overflow-hidden rounded-sm border border-border/50 shadow-sm mb-1">
+            <div className="relative h-6 w-8 shrink-0 overflow-hidden rounded-sm border border-border/50 shadow-sm">
               <Image
                 src={`https://flagcdn.com/w40/${format.isoCode.toLowerCase()}.png`}
                 alt={`${format.country} flag`}
@@ -45,13 +41,32 @@ export function FormatSelector({
                 unoptimized
               />
             </div>
-            <span className="text-sm font-semibold text-foreground">
-              {format.country}
-            </span>
-            <span className="text-xs text-muted">{format.type} Size</span>
-            <span className="text-xs text-subtle">
-              {format.widthPx} × {format.heightPx} px
-            </span>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-semibold text-foreground truncate">
+                  {format.country}
+                </span>
+              </div>
+              <p className="text-xs text-muted truncate">
+                {format.type} Size ·{" "}
+                <span className="text-subtle tabular-nums">
+                  {format.widthPx}×{format.heightPx}px
+                </span>
+              </p>
+            </div>
+
+            <div
+              className={cn(
+                "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+                isSelected
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border-hover/60 bg-transparent"
+              )}
+              aria-hidden="true"
+            >
+              {isSelected && <Check className="h-3 w-3" />}
+            </div>
           </button>
         );
       })}

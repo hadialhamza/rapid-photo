@@ -12,7 +12,7 @@ export interface ButtonProps extends Omit<HTMLMotionProps<"button">, "ref"> {
     | "secondary"
     | "ghost"
     | "link";
-  size?: "default" | "sm" | "lg" | "icon";
+  size?: "default" | "sm" | "lg" | "icon" | "icon-sm";
   icon?: React.ReactNode | React.ElementType;
 }
 
@@ -39,7 +39,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref,
   ) => {
-    const isAnimatedVariant = variant === "default" || variant === "secondary";
+    const isIconOnly = size === "icon" || size === "icon-sm";
+    const isAnimatedVariant =
+      !isIconOnly && (variant === "default" || variant === "secondary");
 
     const variants = {
       default: "bg-background text-primary border-primary",
@@ -57,16 +59,40 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       default: "h-12 px-6 py-3",
       sm: "h-9 rounded-full px-3",
       lg: "h-14 rounded-full px-8",
-      icon: "h-10 w-10",
+      icon: "h-10 w-10 p-0 shrink-0 rounded-full",
+      "icon-sm": "h-7 w-7 p-0 shrink-0 rounded-full",
     };
 
     const baseStyles =
       "relative inline-flex items-center justify-center whitespace-nowrap rounded-full text-sm font-medium ring-offset-background transition-all duration-500 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 cursor-pointer overflow-hidden border-2 group active:scale-95 active:duration-75";
 
+    const renderStaticIcon = () => {
+      if (!icon) return null;
+      if (React.isValidElement(icon)) {
+        const element = icon as React.ReactElement<{ className?: string }>;
+        return React.cloneElement(element, {
+          className: cn("w-4 h-4 shrink-0", element.props.className),
+        });
+      }
+      const IconComponent = icon as React.ElementType;
+      return <IconComponent className="w-4 h-4 shrink-0" />;
+    };
+
     if (isAnimatedVariant) {
       const circleColor = variant === "default" ? "bg-primary" : "bg-secondary";
       const iconColorClass =
         variant === "default" ? "text-primary" : "text-secondary";
+      const isSmall = size === "sm";
+      const iconSizeClass = isSmall ? "w-4 h-4" : "w-6 h-6";
+      const leftPosClass = isSmall
+        ? "-left-1/4 group-hover:left-3"
+        : "-left-1/4 group-hover:left-4";
+      const rightPosClass = isSmall
+        ? "right-3 group-hover:-right-1/4"
+        : "right-4 group-hover:-right-1/4";
+      const textShiftClass = isSmall
+        ? "-translate-x-2.5 group-hover:translate-x-2.5 px-1"
+        : "-translate-x-3 group-hover:translate-x-3 px-2";
 
       const renderIcon = (extraClasses: string) => {
         if (React.isValidElement(icon)) {
@@ -89,6 +115,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
             baseStyles,
             variants[variant],
             sizes[size],
+            isSmall && "px-7",
             "hover:shadow-[0_0_0_12px_transparent] hover:border-transparent",
             className,
           )}
@@ -96,15 +123,21 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         >
           {renderIcon(
             cn(
-              "absolute w-6 h-6 z-10 transition-all duration-500 ease-out",
-              "-left-1/4 group-hover:left-4",
+              "absolute z-10 transition-all duration-500 ease-out",
+              iconSizeClass,
+              leftPosClass,
               iconColorClass,
               "group-hover:text-primary-foreground",
             ),
           )}
 
           {/* Text Content */}
-          <span className="relative z-10 -translate-x-3 transition-transform duration-500 ease-out group-hover:translate-x-3 group-hover:text-primary-foreground font-semibold flex items-center gap-2 px-2">
+          <span
+            className={cn(
+              "relative z-10 transition-transform duration-500 ease-out group-hover:text-primary-foreground font-semibold flex items-center gap-2",
+              textShiftClass,
+            )}
+          >
             {children as React.ReactNode}
           </span>
 
@@ -120,8 +153,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           {/* Right Arrow (visible initially, goes right on hover) */}
           {renderIcon(
             cn(
-              "absolute w-6 h-6 z-10 transition-all duration-500 ease-out",
-              "right-4 group-hover:-right-1/4",
+              "absolute z-10 transition-all duration-500 ease-out",
+              iconSizeClass,
+              rightPosClass,
               iconColorClass,
             ),
           )}
@@ -129,20 +163,22 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       );
     }
 
-    // Standard button for non-animated variants (outline, ghost, etc.)
+    // Standard button for non-animated variants and icon-only buttons
     return (
       <motion.button
         ref={ref}
         className={cn(
           baseStyles,
-          "rounded-full border-transparent hover:shadow-md",
+          isIconOnly ? "gap-0 border-transparent" : "gap-1.5 border-transparent",
+          "rounded-full hover:shadow-md",
           variants[variant],
           sizes[size],
           className,
         )}
         {...props}
       >
-        {children}
+        {renderStaticIcon()}
+        {children as React.ReactNode}
       </motion.button>
     );
   },
