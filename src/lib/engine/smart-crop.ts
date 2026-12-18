@@ -39,8 +39,7 @@ export function calculateSmartCrop(
   const { faceBoundingBox, leftEye, rightEye } = face;
   const { aspectRatio, headRatio, eyeLineRatio } = format;
 
-  // ── Step 1: Calculate eye center ──────────────────────────
-  const eyeCenterX = (leftEye.x + rightEye.x) / 2;
+  // ── Step 1: Calculate eye line Y ──────────────────────────
   const eyeCenterY = (leftEye.y + rightEye.y) / 2;
 
   // ── Step 2: Estimate full head height ─────────────────────

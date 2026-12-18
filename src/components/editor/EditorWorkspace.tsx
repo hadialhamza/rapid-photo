@@ -24,6 +24,7 @@ export function EditorWorkspace({ initialPresetId }: EditorWorkspaceProps) {
     previewSrc,
     faceResult,
     cropArea,
+    cropTransform,
     imageSize,
     detectionError,
     isBgRemoved,
@@ -96,6 +97,7 @@ export function EditorWorkspace({ initialPresetId }: EditorWorkspaceProps) {
                   previewSrc={previewSrc}
                   faceResult={faceResult}
                   cropArea={cropArea}
+                  cropTransform={cropTransform}
                   imageSize={imageSize}
                   detectionError={detectionError}
                   selectedFormat={selectedFormat}

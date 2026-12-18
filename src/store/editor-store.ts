@@ -18,6 +18,18 @@ export type EditorStep =
 
 export const DEFAULT_BG_PROGRESS_MESSAGE = "Initializing background removal...";
 
+export interface CropTransform {
+  crop: { x: number; y: number };
+  zoom: number;
+  rotation: number;
+}
+
+export const DEFAULT_CROP_TRANSFORM: CropTransform = {
+  crop: { x: 0, y: 0 },
+  zoom: 1,
+  rotation: 0,
+};
+
 interface EditorState {
   // Selections
   selectedFormat: PhotoFormat;
@@ -33,6 +45,7 @@ interface EditorState {
   // Detection & Layout
   faceResult: FaceDetectionResult | null;
   cropArea: CropArea | null;
+  cropTransform: CropTransform | null;
   imageSize: { width: number; height: number } | null;
   detectionError: string | null;
   
@@ -60,6 +73,7 @@ interface EditorState {
   setTransparentBlob: (blob: Blob | null) => void;
   setFaceResult: (result: FaceDetectionResult | null) => void;
   setCropArea: (area: CropArea | null) => void;
+  setCropTransform: (transform: CropTransform | null) => void;
   setImageSize: (size: { width: number; height: number } | null) => void;
   setDetectionError: (error: string | null) => void;
   setIsBgRemoved: (isRemoved: boolean) => void;
@@ -87,6 +101,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   
   faceResult: null,
   cropArea: null,
+  cropTransform: null,
   imageSize: null,
   detectionError: null,
   
@@ -111,6 +126,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setTransparentBlob: (blob) => set({ transparentBlob: blob }),
   setFaceResult: (result) => set({ faceResult: result }),
   setCropArea: (area) => set({ cropArea: area }),
+  setCropTransform: (transform) => set({ cropTransform: transform }),
   setImageSize: (size) => set({ imageSize: size }),
   setDetectionError: (error) => set({ detectionError: error }),
   setIsBgRemoved: (isRemoved) => set({ isBgRemoved: isRemoved }),
@@ -149,6 +165,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       transparentBlob: null,
       faceResult: null,
       cropArea: null,
+      cropTransform: null,
       imageSize: null,
       detectionError: null,
       isBgRemoved: false,

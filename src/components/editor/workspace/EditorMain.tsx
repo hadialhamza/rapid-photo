@@ -4,7 +4,7 @@ import { CropEditor } from "@/components/editor/CropEditor";
 import { PreviewBox } from "./PreviewBox";
 import { Button } from "@/components/ui/Button";
 import { CheckCircle2, AlertCircle, ArrowLeft, Crop as CropIcon } from "lucide-react";
-import type { EditorStep } from "@/store/editor-store";
+import type { CropTransform, EditorStep } from "@/store/editor-store";
 import type { PhotoFormat } from "@/lib/constants/photo-formats";
 import type { FaceDetectionResult } from "@/lib/engine/face-detector";
 import type { CropArea } from "@/lib/engine/smart-crop";
@@ -18,6 +18,7 @@ interface EditorMainProps {
   previewSrc: string | null;
   faceResult: FaceDetectionResult | null;
   cropArea: CropArea | null;
+  cropTransform: CropTransform | null;
   imageSize: { width: number; height: number } | null;
   detectionError: string | null;
   selectedFormat: PhotoFormat;
@@ -26,7 +27,11 @@ interface EditorMainProps {
   bgProgress: number;
   bgProgressMessage: string;
   handleImageLoaded: (file: File, url: string) => void;
-  handleCropComplete: (area: Area) => void;
+  handleCropComplete: (
+    area: Area,
+    rotation?: number,
+    cropTransform?: CropTransform | null,
+  ) => void;
   handleStartOver: () => void;
 }
 
@@ -38,6 +43,7 @@ export function EditorMain({
   previewSrc,
   faceResult,
   cropArea,
+  cropTransform,
   imageSize,
   detectionError,
   selectedFormat,
@@ -59,6 +65,7 @@ export function EditorMain({
         <CropEditor
           imageSrc={uploadedImageUrl}
           initialCropArea={cropArea}
+          initialCropTransform={cropTransform}
           aspectRatio={selectedFormat.aspectRatio}
           onCropComplete={handleCropComplete}
           onCancel={() => setStep("upload")}
@@ -100,12 +107,16 @@ export function EditorMain({
                   size="sm"
                   onClick={() => {
                     if (cropArea) {
-                      handleCropComplete({
-                        x: cropArea.x,
-                        y: cropArea.y,
-                        width: cropArea.width,
-                        height: cropArea.height,
-                      });
+                      handleCropComplete(
+                        {
+                          x: cropArea.x,
+                          y: cropArea.y,
+                          width: cropArea.width,
+                          height: cropArea.height,
+                        },
+                        0,
+                        null,
+                      );
                     }
                   }}
                   icon={<CheckCircle2 className="h-4 w-4" />}

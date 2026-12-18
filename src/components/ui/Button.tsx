@@ -12,7 +12,7 @@ export interface ButtonProps extends Omit<HTMLMotionProps<"button">, "ref"> {
     | "secondary"
     | "ghost"
     | "link";
-  size?: "default" | "sm" | "lg" | "icon";
+  size?: "default" | "sm" | "lg" | "icon" | "icon-sm";
   icon?: React.ReactNode | React.ElementType;
 }
 
@@ -39,7 +39,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref,
   ) => {
-    const isAnimatedVariant = variant === "default" || variant === "secondary";
+    const isIconOnly = size === "icon" || size === "icon-sm";
+    const isAnimatedVariant =
+      !isIconOnly && (variant === "default" || variant === "secondary");
 
     const variants = {
       default: "bg-background text-primary border-primary",
@@ -57,7 +59,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       default: "h-12 px-6 py-3",
       sm: "h-9 rounded-full px-3",
       lg: "h-14 rounded-full px-8",
-      icon: "h-10 w-10",
+      icon: "h-10 w-10 p-0 shrink-0 rounded-full",
+      "icon-sm": "h-7 w-7 p-0 shrink-0 rounded-full",
     };
 
     const baseStyles =
@@ -160,13 +163,14 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       );
     }
 
-    // Standard button for non-animated variants (outline, ghost, etc.)
+    // Standard button for non-animated variants and icon-only buttons
     return (
       <motion.button
         ref={ref}
         className={cn(
           baseStyles,
-          "gap-1.5 rounded-full border-transparent hover:shadow-md",
+          isIconOnly ? "gap-0 border-transparent" : "gap-1.5 border-transparent",
+          "rounded-full hover:shadow-md",
           variants[variant],
           sizes[size],
           className,

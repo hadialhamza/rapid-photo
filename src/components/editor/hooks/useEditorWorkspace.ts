@@ -21,6 +21,7 @@ import type { Area } from "react-easy-crop";
 import {
   useEditorStore,
   DEFAULT_BG_PROGRESS_MESSAGE,
+  type CropTransform,
 } from "@/store/editor-store";
 
 function revokeIfUnused(
@@ -215,6 +216,7 @@ export function useEditorWorkspace(initialPresetId?: string) {
       store.setDetectionError(null);
       store.setFaceResult(null);
       store.setCropArea(null);
+      store.setCropTransform(null);
       store.setCroppedImageUrl(null);
 
       try {
@@ -268,7 +270,11 @@ export function useEditorWorkspace(initialPresetId?: string) {
   );
 
   const handleCropComplete = useCallback(
-    async (croppedAreaPixels: Area) => {
+    async (
+      croppedAreaPixels: Area,
+      rotation = 0,
+      cropTransform: CropTransform | null = null
+    ) => {
       if (!store.uploadedImageUrl) return;
 
       clearPendingManualDebounce();
@@ -280,7 +286,8 @@ export function useEditorWorkspace(initialPresetId?: string) {
           store.uploadedImageUrl,
           croppedAreaPixels,
           store.selectedFormat.widthPx,
-          store.selectedFormat.heightPx
+          store.selectedFormat.heightPx,
+          rotation
         );
         const url = URL.createObjectURL(croppedBlob);
 
@@ -299,6 +306,7 @@ export function useEditorWorkspace(initialPresetId?: string) {
         store.setIsSmoothed(false);
         store.resetManualAdjustments();
 
+        store.setCropTransform(cropTransform);
         store.setCroppedImageUrl(url);
         store.setStep("upload");
 

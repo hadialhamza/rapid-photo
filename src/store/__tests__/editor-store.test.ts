@@ -14,6 +14,7 @@ describe("useEditorStore background removal state", () => {
       unenhancedImageUrl: null,
       finalImageUrl: null,
       transparentBlob: null,
+      cropTransform: null,
       isBgRemoved: false,
       bgProcessing: false,
       bgColor: "#FFFFFF",
@@ -58,6 +59,7 @@ describe("useEditorStore background removal state", () => {
         unenhancedImageUrl: "blob:unenhanced",
         finalImageUrl: "blob:final",
         transparentBlob: new Blob(["png"], { type: "image/png" }),
+        cropTransform: { crop: { x: 12, y: -8 }, zoom: 1.45, rotation: -3.2 },
         isBgRemoved: true,
         bgColor: "#3b82f6",
         bgProgress: 75,
@@ -75,6 +77,7 @@ describe("useEditorStore background removal state", () => {
       expect(state.unenhancedImageUrl).toBeNull();
       expect(state.finalImageUrl).toBeNull();
       expect(state.transparentBlob).toBeNull();
+      expect(state.cropTransform).toBeNull();
       expect(state.isBgRemoved).toBe(false);
       expect(state.bgColor).toBe("#FFFFFF");
       expect(state.bgProgress).toBe(0);
@@ -111,5 +114,19 @@ describe("useEditorStore background removal state", () => {
     expect(useEditorStore.getState().manualAdjustments).toEqual(
       DEFAULT_MANUAL_ADJUSTMENTS
     );
+  });
+
+  it("persists and clears cropTransform", () => {
+    const store = useEditorStore.getState();
+
+    store.setCropTransform({ crop: { x: 10, y: -20 }, zoom: 1.35, rotation: 2.5 });
+    expect(useEditorStore.getState().cropTransform).toEqual({
+      crop: { x: 10, y: -20 },
+      zoom: 1.35,
+      rotation: 2.5,
+    });
+
+    store.setCropTransform(null);
+    expect(useEditorStore.getState().cropTransform).toBeNull();
   });
 });
