@@ -1,119 +1,137 @@
-# 📸 Rapid Photo — Official Passport and Visa Photos Generator
+# Rapid Photo — Passport & Visa Photo Generator
 
 <p align="center">
-  <img src="public/logo/rp-logo2.png" alt="Rapid Photo Logo" width="250">
+  <img src="public/logo/rp-logo2.png" alt="Rapid Photo Logo" width="240" />
 </p>
 
 ![Rapid Photo Screenshot](https://res.cloudinary.com/djmfhatti/image/upload/v1777665354/rapid-photo-home_y56mrh.png)
 
 <div align="center">
 
-### [🚀 Live Demo](https://rapid-photo.vercel.app/) | [💻 GitHub Repo](https://github.com/hadialhamza/rapid-photo)
+### [Live Demo](https://rapid-photo.vercel.app/) | [GitHub Repo](https://github.com/hadialhamza/rapid-photo) | [Architecture](docs/architecture.md) | [Features](docs/features.md)
 
-[![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-CSS-38B2AC?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
-[![Zustand](https://img.shields.io/badge/Zustand-State-orange?style=for-the-badge)](https://zustand-demo.pmnd.rs/)
-[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
+[![Next.js](https://img.shields.io/badge/Next.js-16.2-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19.2-20232A?style=for-the-badge&logo=react)](https://react.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38B2AC?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
+[![Vitest](https://img.shields.io/badge/Vitest-3-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev/)
 
 </div>
 
-**Rapid Photo** is a premium, privacy-first web application designed to generate official passport and visa photos instantly. By combining browser-based AI with robust server-side processing, it automates the tedious task of aligning, cropping, and background-removal according to official global standards.
+**Rapid Photo** is a modern web application for generating passport, visa, and stamp photos right in the browser. It combines client-side AI face detection and background removal with interactive cropping, studio enhancements, A4 print layout PDF generation, and 300 DPI JPEG export.
 
 ---
 
-## 🌟 Key Features
+## Key Features
 
-- **🤖 AI-Powered Face Alignment**: Uses Google's **MediaPipe** to detect facial landmarks and automatically calculate the perfect crop (head size, eye-line) for 150+ country standards.
-- **🖼️ Intelligent Background Removal**: Seamlessly separates subjects from backgrounds using the **remove.bg API** with high-fidelity edge refinement.
-- **⚡ Multi-Key Rotation System**: A custom engineering solution that automatically rotates through multiple API keys to handle rate limits and credit quotas, ensuring 100% uptime.
-- **✨ Studio-Quality Filters**: Optional non-destructive lighting correction and **Noiseware** skin smoothing for a professional studio look.
-- **🌍 Global Standards**: Pre-configured presets for over 150 countries (USA, UK, India, Bangladesh, Schengen Area, and more).
-- **🖨️ Print-Ready Layouts**: Add multiple photos to a "Print Cart" and generate a standard A4 PDF sheet ready for physical printing.
-- **🔒 Privacy-First**: Heavy client-side processing ensuring images are handled on-the-fly without permanent server storage.
+- **AI Face Detection & Alignment** — Client-side detection via `@mediapipe/tasks-vision` (`blaze_face_short_range`) with bounding box, eye-line overlay, confidence checks, and deterministic smart cropping.
+- **Manual Crop, Zoom & Rotation** — Interactive `react-easy-crop` editor with aspect-ratio lock, zoom (`0.5×–5×`), fine rotation (`-45° to +45°`), and one-click *Use Auto Crop* / *Reset*.
+- **Client-Side AI Background Removal** — Runs entirely in the browser using `@imgly/background-removal` (`isnet_fp16`, WebGPU preferred with WASM fallback, `proxyToWorker: true`) with background preloading, progress feedback, and Service Worker model caching.
+- **Edge Refinement & Background Replacement** — 3×3 alpha-boundary smoothing and solid color presets (default format color + custom palette) with *Restore Original*.
+- **Auto Enhancements & Manual Adjustments** — Toggleable lighting/contrast/saturation enhancement, edge-preserving Noiseware skin smoothing, and real-time Brightness/Contrast sliders backed by single-pass `ImageData` caching.
+- **Supported Photo Formats** — Pre-configured presets for India Visa (`51 × 51 mm`), Bangladesh Passport (`40 × 50 mm`), and Bangladesh Stamp (`23 × 25 mm`).
+- **300 DPI JPEG Export** — Review with a before/after comparison slider and export exact-dimension 300 DPI JPEG via `POST /api/export` (`sharp`).
+- **A4 Print Layout PDF Cart** — Add multiple photos and copy counts to a persistent in-memory cart and generate a print-ready A4 PDF sheet with cutting borders using `jsPDF`.
+- **Progressive Web App (PWA)** — Installable web app with manifest and a custom Service Worker (`public/sw.js`) providing app-shell caching and dedicated cache-first storage for `@imgly` AI model assets.
 
----
-
-## 🛠️ Tech Stack
-
-### Frontend
-
-- **Framework**: Next.js 15 (App Router)
-- **Styling**: Tailwind CSS + Framer Motion (for premium animations)
-- **State Management**: Zustand (Global Store for Editor & Print Cart)
-- **Face Detection**: MediaPipe Tasks Vision
-- **Image Editing**: react-easy-crop + Canvas API
-
-### Backend & Processing
-
-- **Serverless**: Vercel API Routes
-- **Image Engine**: **Sharp** (High-performance resizing, JPEG optimization, 300 DPI metadata injection)
-- **External AI**: remove.bg API (Subject extraction)
+See [docs/features.md](docs/features.md) for the complete feature breakdown and [docs/architecture.md](docs/architecture.md) for system design details.
 
 ---
 
-## ⚙️ How It Works (The Pipeline)
+## Tech Stack
 
-1.  **Upload**: User selects a high-res photo.
-2.  **Detect**: MediaPipe scans for face bounding boxes and eye coordinates in the browser.
-3.  **Smart Crop**: The engine automatically calculates the crop area based on official rules (e.g., head height ~70% of frame).
-4.  **Process**: The subject is extracted via AI, background is replaced with official colors, and lighting is normalized.
-5.  **Export**: The final image is sent to a Sharp-powered server to inject 300 DPI metadata and exact pixel dimensions.
-6.  **Print**: User can generate a layout of 4, 8, or 12 photos on a single A4 sheet.
+| Layer | Technologies |
+| :--- | :--- |
+| **Framework & UI** | Next.js `16.2.4` (App Router), React `19.2.4`, TypeScript `5`, Tailwind CSS `4`, `lucide-react`, `motion` |
+| **State Management** | Zustand `5` (`useEditorStore`, `usePrintCartStore`) |
+| **Client-Side AI** | `@mediapipe/tasks-vision`, `@imgly/background-removal` `1.7.0`, `onnxruntime-web` `1.21.0` |
+| **Image & PDF Pipeline** | HTML5 Canvas 2D API, `react-easy-crop`, `jsPDF` `4` |
+| **Server Export** | Next.js Route Handler (`POST /api/export`) + `sharp` `0.34.5` |
+| **Testing & Quality** | Vitest `3`, Testing Library (`@testing-library/react`, `@testing-library/jest-dom`), ESLint `9` |
 
 ---
 
-## 🚀 Getting Started
+## Processing Pipeline
+
+1. **Upload** — User drops/selects a JPEG, PNG, or WebP file (up to 15 MB) or picks a demo photo.
+2. **Detect** — MediaPipe detects a single face and eye keypoints in the browser and computes the smart crop box.
+3. **Crop** — User accepts *Auto Crop* or adjusts framing, zoom, and rotation inside `CropEditor`; output is resized to target pixels.
+4. **Background Removal (Optional)** — `@imgly/background-removal` runs in a Web Worker (model cached by the Service Worker), followed by edge refinement and solid-color compositing.
+5. **Enhancements (Optional)** — Auto Enhance, Smooth Skin (Noiseware surface blur), and real-time Brightness/Contrast adjustments run through the cached `ImageData` pipeline.
+6. **Export or Print** — Download a 300 DPI JPEG via `POST /api/export` (`sharp`), or add copies to the Print Layout Cart to generate an A4 PDF (`jsPDF`).
+
+---
+
+## Getting Started
 
 ### Prerequisites
 
-- Node.js 18.x or later
-- remove.bg API Key(s)
+- **Node.js** 20+ recommended
+- **npm** 10+
+
+> **No external API keys are required.** Face detection and background removal run entirely in the browser. (On first background removal, the app downloads the `@imgly` model assets from `staticimgly.com` and caches them in the Service Worker.)
 
 ### Installation
 
-1. Clone the repository:
+```bash
+git clone https://github.com/hadialhamza/rapid-photo.git
+cd rapid-photo
+npm install
+```
 
-   ```bash
-   git clone https://github.com/hadialhamza/rapid-photo.git
-   ```
+### Scripts
 
-2. Install dependencies:
-
-   ```bash
-   npm install
-   ```
-
-3. Configure Environment Variables:
-   Create a `.env.local` file and add your remove.bg API keys:
-
-   ```env
-   REMOVE_BG_API_KEY_1=your_key_here
-   REMOVE_BG_API_KEY_2=your_other_key_here
-   ```
-
-4. Run the development server:
-   ```bash
-   npm run dev
-   ```
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Start the Next.js development server |
+| `npm run build` | Build the production application |
+| `npm run start` | Start the production server |
+| `npm run lint` | Run ESLint across the repository |
+| `npm run test` | Run Vitest unit & component tests once |
+| `npm run test:watch` | Run Vitest in watch mode |
 
 ---
 
-## 🧠 Engineering Highlights
+## Project Structure
 
-- **Optimized Performance**: Leveraged the **Leaf Pattern** in Next.js to minimize client-side bundle size, keeping interactivity restricted to specific sub-components while maintaining Server Components for layouts.
-- **Resilient API Handling**: Implemented a failover strategy for background removal that detects rate limits and dynamically switches between multiple API credentials.
-- **Deterministic Processing**: Engineered a math-based "Smart Crop" utility that translates normalized facial landmarks into absolute pixel coordinates for consistent results regardless of image resolution.
+```text
+rapid-photo/
+├── docs/
+│   ├── architecture.md       # System architecture & data flow
+│   └── features.md           # Detailed implemented features
+├── public/
+│   ├── logo/                 # Brand logos
+│   ├── resource/             # Static social icon SVGs
+│   ├── icon-192x192.png      # PWA icons
+│   ├── icon-512x512.png
+│   └── sw.js                 # Service worker (app shell + AI model cache)
+├── src/
+│   ├── app/                  # Next.js App Router pages, layout, manifest & /api/export
+│   ├── components/
+│   │   ├── editor/           # Workspace, sidebars, cropper, adjustments & print cart
+│   │   ├── home/             # Landing page sections
+│   │   ├── layout/           # Navbar, Footer, PWA registration
+│   │   └── ui/               # Reusable UI primitives
+│   ├── lib/
+│   │   ├── constants/        # Photo format presets & FAQ constants
+│   │   └── engine/           # Face detection, crop, bg removal, filters, PDF & export
+│   └── store/                # Zustand stores (editor & print cart)
+├── next.config.ts            # Security & COOP/COEP headers, image config
+├── vitest.config.ts          # Vitest configuration
+└── package.json
+```
 
 ---
 
-## 👨‍💻 Author
+## Documentation
 
-**MD HADI AL HAMZA**  
-Full Stack Developer | Rangpur, Bangladesh  
+- [Architecture Documentation](docs/architecture.md)
+- [Features Documentation](docs/features.md)
+
+---
+
+## Author
+
+**MD HADI AL HAMZA**
+Full Stack Developer | Rangpur, Bangladesh
 [Portfolio](https://hadialhamza.vercel.app) | [LinkedIn](https://www.linkedin.com/in/hadihamza) | [GitHub](https://github.com/hadialhamza)
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
