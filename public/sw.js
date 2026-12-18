@@ -2,6 +2,10 @@
 // Network-first strategy with offline fallback
 
 const CACHE_NAME = "rapid-photo-v1";
+const IMGLY_MODEL_CACHE = "imgly-models-v1";
+const IMGLY_CDN_ORIGIN = "https://staticimgly.com";
+const IMGLY_DATA_PREFIX =
+  "https://staticimgly.com/@imgly/background-removal-data/1.7.0/";
 
 // Core app shell resources to pre-cache on install
 const PRECACHE_URLS = ["/", "/editor", "/formats", "/how-it-works"];
@@ -28,12 +32,27 @@ self.addEventListener("activate", function (event) {
       return Promise.all(
         cacheNames
           .filter(function (name) {
-            return name !== CACHE_NAME;
+            return name !== CACHE_NAME && name !== IMGLY_MODEL_CACHE;
           })
           .map(function (name) {
             return caches.delete(name);
           })
       );
+    }).then(function () {
+      // Prune outdated @imgly model versions while keeping current 1.7.0 assets
+      return caches.open(IMGLY_MODEL_CACHE).then(function (cache) {
+        return cache.keys().then(function (requests) {
+          return Promise.all(
+            requests
+              .filter(function (req) {
+                return !req.url.startsWith(IMGLY_DATA_PREFIX);
+              })
+              .map(function (req) {
+                return cache.delete(req);
+              })
+          );
+        });
+      });
     })
   );
   // Take control of all clients immediately
@@ -48,7 +67,32 @@ self.addEventListener("fetch", function (event) {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Skip non-GET requests and cross-origin requests
+  // Cache-first strategy for @imgly AI model & WASM assets from staticimgly.com
+  // Stored in a dedicated cache bucket so app shell updates never evict models
+  if (request.method === "GET" && url.origin === IMGLY_CDN_ORIGIN) {
+    event.respondWith(
+      caches.open(IMGLY_MODEL_CACHE).then(function (cache) {
+        return cache.match(request.url).then(function (cachedResponse) {
+          if (cachedResponse) {
+            return cachedResponse;
+          }
+          return fetch(request.url, {
+            mode: "cors",
+            credentials: "omit",
+          }).then(function (networkResponse) {
+            if (networkResponse && networkResponse.ok && networkResponse.status === 200) {
+              // Never fail the fetch if cache quota is exceeded
+              cache.put(request.url, networkResponse.clone()).catch(function () {});
+            }
+            return networkResponse;
+          });
+        });
+      })
+    );
+    return;
+  }
+
+  // Skip non-GET requests and other cross-origin requests
   if (request.method !== "GET" || url.origin !== self.location.origin) {
     return;
   }

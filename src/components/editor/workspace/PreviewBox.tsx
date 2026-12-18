@@ -2,7 +2,6 @@ import Image from "next/image";
 import { CompareSlider } from "@/components/ui/CompareSlider";
 import { FaceOverlay } from "@/components/editor/FaceOverlay";
 import { LoadingOverlay } from "./LoadingOverlay";
-import { LOADING_MESSAGES } from "@/store/editor-store";
 import type { EditorStep } from "@/store/editor-store";
 import type { FaceDetectionResult } from "@/lib/engine/face-detector";
 import type { CropArea } from "@/lib/engine/smart-crop";
@@ -19,7 +18,8 @@ interface PreviewBoxProps {
   cropArea: CropArea | null;
   imageSize: { width: number; height: number } | null;
   bgProcessing: boolean;
-  loadingMsgIndex: number;
+  bgProgress: number;
+  bgProgressMessage: string;
 }
 
 export function PreviewBox({
@@ -34,7 +34,8 @@ export function PreviewBox({
   cropArea,
   imageSize,
   bgProcessing,
-  loadingMsgIndex,
+  bgProgress,
+  bgProgressMessage,
 }: PreviewBoxProps) {
   return (
     <div className="relative h-120 w-full rounded-2xl border border-border bg-surface overflow-hidden shadow-inner">
@@ -69,7 +70,11 @@ export function PreviewBox({
       {step === "detecting" && <LoadingOverlay message="Detecting face..." />}
       {step === "processing-crop" && <LoadingOverlay message="Resizing to target dimensions..." />}
       {bgProcessing && (
-        <LoadingOverlay message={LOADING_MESSAGES[loadingMsgIndex]} showPulse />
+        <LoadingOverlay
+          message={bgProgressMessage}
+          progress={bgProgress}
+          showPulse
+        />
       )}
     </div>
   );

@@ -12,16 +12,7 @@ export type EditorStep =
   | "preview"
   | "export";
 
-export const LOADING_MESSAGES = [
-  "Analyzing image composition...",
-  "Identifying subject boundaries...",
-  "Separating foreground elements...",
-  "Refining edge details...",
-  "Applying precision masking...",
-  "Generating transparent output...",
-  "Optimizing image quality...",
-  "Almost there...",
-];
+export const DEFAULT_BG_PROGRESS_MESSAGE = "Initializing background removal...";
 
 interface EditorState {
   // Selections
@@ -45,7 +36,8 @@ interface EditorState {
   isBgRemoved: boolean;
   bgProcessing: boolean;
   bgColor: string;
-  loadingMsgIndex: number;
+  bgProgress: number;
+  bgProgressMessage: string;
   
   // Enhancements
   isEnhanced: boolean;
@@ -68,7 +60,7 @@ interface EditorState {
   setIsBgRemoved: (isRemoved: boolean) => void;
   setBgProcessing: (isProcessing: boolean) => void;
   setBgColor: (color: string) => void;
-  setLoadingMsgIndex: (index: number) => void;
+  setBgProgress: (progress: number, message?: string) => void;
   setIsEnhanced: (isEnhanced: boolean) => void;
   setIsEnhancing: (isEnhancing: boolean) => void;
   setIsSmoothed: (isSmoothed: boolean) => void;
@@ -94,7 +86,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   isBgRemoved: false,
   bgProcessing: false,
   bgColor: "#FFFFFF",
-  loadingMsgIndex: 0,
+  bgProgress: 0,
+  bgProgressMessage: DEFAULT_BG_PROGRESS_MESSAGE,
   
   isEnhanced: false,
   isEnhancing: false,
@@ -115,7 +108,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setIsBgRemoved: (isRemoved) => set({ isBgRemoved: isRemoved }),
   setBgProcessing: (isProcessing) => set({ bgProcessing: isProcessing }),
   setBgColor: (color) => set({ bgColor: color }),
-  setLoadingMsgIndex: (index) => set({ loadingMsgIndex: index }),
+  setBgProgress: (progress, message) =>
+    set((state) => ({
+      bgProgress: progress,
+      bgProgressMessage: message ?? state.bgProgressMessage,
+    })),
   setIsEnhanced: (isEnhanced) => set({ isEnhanced }),
   setIsEnhancing: (isEnhancing) => set({ isEnhancing }),
   setIsSmoothed: (isSmoothed) => set({ isSmoothed }),
@@ -142,6 +139,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       detectionError: null,
       isBgRemoved: false,
       bgColor: "#FFFFFF",
+      bgProgress: 0,
+      bgProgressMessage: DEFAULT_BG_PROGRESS_MESSAGE,
       isEnhanced: false,
       isSmoothed: false,
     });

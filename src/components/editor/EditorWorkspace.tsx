@@ -28,7 +28,8 @@ export function EditorWorkspace({ initialPresetId }: EditorWorkspaceProps) {
     isBgRemoved,
     bgProcessing,
     bgColor,
-    loadingMsgIndex,
+    bgProgress,
+    bgProgressMessage,
     isEnhanced,
     isEnhancing,
     isSmoothed,
@@ -105,7 +106,8 @@ export function EditorWorkspace({ initialPresetId }: EditorWorkspaceProps) {
                   selectedFormat={selectedFormat}
                   isBgRemoved={isBgRemoved}
                   bgProcessing={bgProcessing}
-                  loadingMsgIndex={loadingMsgIndex}
+                  bgProgress={bgProgress}
+                  bgProgressMessage={bgProgressMessage}
                   isEnhanced={isEnhanced}
                   isSmoothed={isSmoothed}
                   finalImageUrl={finalImageUrl}

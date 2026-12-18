@@ -5,17 +5,31 @@ import { calculateSmartCrop } from "@/lib/engine/smart-crop";
 import { cropAndResizeToTarget } from "@/lib/engine/crop-utils";
 import { refineEdges } from "@/lib/engine/edge-refiner";
 import { replaceBackground } from "@/lib/engine/bg-replacer";
-import { removeBackground } from "@/lib/engine/bg-removal-client";
+import {
+  removeBackground,
+  preloadBackgroundRemoval,
+} from "@/lib/engine/bg-removal-client";
 import { enhanceLighting } from "@/lib/engine/lighting-corrector";
 import { applyNoisewareFilter } from "@/lib/engine/noiseware-filter";
 import type { Area } from "react-easy-crop";
-import { useEditorStore, LOADING_MESSAGES } from "@/store/editor-store";
+import {
+  useEditorStore,
+  DEFAULT_BG_PROGRESS_MESSAGE,
+} from "@/store/editor-store";
+
+function revokeIfUnused(
+  urlToRevoke: string | null,
+  urlsInUse: Array<string | null>
+) {
+  if (urlToRevoke && !urlsInUse.includes(urlToRevoke)) {
+    URL.revokeObjectURL(urlToRevoke);
+  }
+}
 
 export function useEditorWorkspace(initialPresetId?: string) {
   const store = useEditorStore();
   const { setSelectedFormat } = store;
   const isMounted = useRef(false);
-  const loadingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Initialize format if provided
   useEffect(() => {
@@ -29,25 +43,7 @@ export function useEditorWorkspace(initialPresetId?: string) {
     isMounted.current = true;
     return () => {
       isMounted.current = false;
-      if (loadingTimerRef.current) clearInterval(loadingTimerRef.current);
     };
-  }, []);
-
-  const startLoadingMessages = useCallback(() => {
-    store.setLoadingMsgIndex(0);
-    loadingTimerRef.current = setInterval(() => {
-      const currentIndex = useEditorStore.getState().loadingMsgIndex;
-      if (currentIndex < LOADING_MESSAGES.length - 1) {
-        store.setLoadingMsgIndex(currentIndex + 1);
-      }
-    }, 3000);
-  }, [store]);
-
-  const stopLoadingMessages = useCallback(() => {
-    if (loadingTimerRef.current) {
-      clearInterval(loadingTimerRef.current);
-      loadingTimerRef.current = null;
-    }
   }, []);
 
   const runFaceDetection = useCallback(
@@ -118,11 +114,29 @@ export function useEditorWorkspace(initialPresetId?: string) {
         currentBlob = await applyNoisewareFilter(currentBlob);
         store.setIsSmoothing(false);
       }
-      store.setFinalImageUrl(URL.createObjectURL(currentBlob));
+      const newUrl = URL.createObjectURL(currentBlob);
+      const { finalImageUrl, unenhancedImageUrl, croppedImageUrl, uploadedImageUrl } =
+        useEditorStore.getState();
+      revokeIfUnused(finalImageUrl, [
+        newUrl,
+        unenhancedImageUrl,
+        croppedImageUrl,
+        uploadedImageUrl,
+      ]);
+      store.setFinalImageUrl(newUrl);
     } catch (err) {
       console.error("Filter pipeline failed:", err);
       store.setDetectionError("Failed to apply filters. Showing original.");
-      store.setFinalImageUrl(URL.createObjectURL(baseBlob));
+      const fallbackUrl = URL.createObjectURL(baseBlob);
+      const { finalImageUrl, unenhancedImageUrl, croppedImageUrl, uploadedImageUrl } =
+        useEditorStore.getState();
+      revokeIfUnused(finalImageUrl, [
+        fallbackUrl,
+        unenhancedImageUrl,
+        croppedImageUrl,
+        uploadedImageUrl,
+      ]);
+      store.setFinalImageUrl(fallbackUrl);
       store.setIsSmoothing(false);
     } finally {
       store.setIsEnhancing(false);
@@ -131,11 +145,19 @@ export function useEditorWorkspace(initialPresetId?: string) {
 
   const updateFinalImage = useCallback(async (baseBlob: Blob, enhancedState: boolean, smoothedState: boolean) => {
     const baseUrl = URL.createObjectURL(baseBlob);
+    const {
+      unenhancedImageUrl: prevUnenhanced,
+      finalImageUrl: prevFinal,
+      croppedImageUrl,
+      uploadedImageUrl,
+    } = useEditorStore.getState();
+    revokeIfUnused(prevUnenhanced, [baseUrl, prevFinal, croppedImageUrl, uploadedImageUrl]);
     store.setUnenhancedImageUrl(baseUrl);
 
     if (enhancedState || smoothedState) {
       await applyFilters(baseBlob, enhancedState, smoothedState);
     } else {
+      revokeIfUnused(prevFinal, [baseUrl, croppedImageUrl, uploadedImageUrl]);
       store.setFinalImageUrl(baseUrl);
     }
   }, [applyFilters, store]);
@@ -162,11 +184,17 @@ export function useEditorWorkspace(initialPresetId?: string) {
         
         store.setUnenhancedImageUrl(null);
         store.setFinalImageUrl(null);
+        store.setTransparentBlob(null);
+        store.setIsBgRemoved(false);
+        store.setBgProgress(0, DEFAULT_BG_PROGRESS_MESSAGE);
         store.setIsEnhanced(false);
         store.setIsSmoothed(false);
 
         store.setCroppedImageUrl(url);
         store.setStep("upload");
+
+        // Warm up the @imgly model/session in the background while the user reviews the crop
+        void preloadBackgroundRemoval();
       } catch (err) {
         console.error("Cropping failed:", err);
         store.setDetectionError("Failed to crop image. Please try again.");
@@ -180,16 +208,24 @@ export function useEditorWorkspace(initialPresetId?: string) {
     if (!store.croppedImageUrl) return;
 
     store.setBgProcessing(true);
+    store.setBgProgress(0, DEFAULT_BG_PROGRESS_MESSAGE);
     store.setDetectionError(null);
-    startLoadingMessages();
 
     try {
       const croppedResponse = await fetch(store.croppedImageUrl);
       const croppedBlob = await croppedResponse.blob();
-      const transparentResult = await removeBackground(croppedBlob);
+      const transparentResult = await removeBackground(
+        croppedBlob,
+        ({ percent, message }) => {
+          if (isMounted.current) {
+            store.setBgProgress(percent, message);
+          }
+        }
+      );
 
       if (!isMounted.current) return;
 
+      store.setBgProgress(100, "Refining edges...");
       const refinedResult = await refineEdges(transparentResult);
       store.setTransparentBlob(refinedResult);
       store.setIsBgRemoved(true);
@@ -208,9 +244,9 @@ export function useEditorWorkspace(initialPresetId?: string) {
       store.setDetectionError(message);
     } finally {
       store.setBgProcessing(false);
-      stopLoadingMessages();
+      store.setBgProgress(0, DEFAULT_BG_PROGRESS_MESSAGE);
     }
-  }, [store, startLoadingMessages, stopLoadingMessages, updateFinalImage]);
+  }, [store, updateFinalImage]);
 
   const handleBgColorChange = useCallback(
     async (color: string) => {
@@ -244,6 +280,14 @@ export function useEditorWorkspace(initialPresetId?: string) {
     if (!sourceUrl) return;
 
     if (!enhancedState && !smoothedState) {
+      const { finalImageUrl, unenhancedImageUrl, croppedImageUrl, uploadedImageUrl } =
+        useEditorStore.getState();
+      revokeIfUnused(finalImageUrl, [
+        sourceUrl,
+        unenhancedImageUrl,
+        croppedImageUrl,
+        uploadedImageUrl,
+      ]);
       store.setFinalImageUrl(sourceUrl);
       return;
     }
@@ -263,7 +307,16 @@ export function useEditorWorkspace(initialPresetId?: string) {
         currentBlob = await applyNoisewareFilter(currentBlob);
         store.setIsSmoothing(false);
       }
-      store.setFinalImageUrl(URL.createObjectURL(currentBlob));
+      const newUrl = URL.createObjectURL(currentBlob);
+      const { finalImageUrl, unenhancedImageUrl, croppedImageUrl, uploadedImageUrl } =
+        useEditorStore.getState();
+      revokeIfUnused(finalImageUrl, [
+        newUrl,
+        unenhancedImageUrl,
+        croppedImageUrl,
+        uploadedImageUrl,
+      ]);
+      store.setFinalImageUrl(newUrl);
     } catch (err) {
       console.error("Enhancement failed:", err);
       store.setDetectionError("Failed to apply filters.");

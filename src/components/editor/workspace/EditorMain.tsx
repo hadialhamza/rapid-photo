@@ -23,7 +23,8 @@ interface EditorMainProps {
   selectedFormat: PhotoFormat;
   isBgRemoved: boolean;
   bgProcessing: boolean;
-  loadingMsgIndex: number;
+  bgProgress: number;
+  bgProgressMessage: string;
   isEnhanced: boolean;
   isSmoothed: boolean;
   finalImageUrl: string | null;
@@ -46,7 +47,8 @@ export function EditorMain({
   selectedFormat,
   isBgRemoved,
   bgProcessing,
-  loadingMsgIndex,
+  bgProgress,
+  bgProgressMessage,
   isEnhanced,
   isSmoothed,
   finalImageUrl,
@@ -83,7 +85,8 @@ export function EditorMain({
             cropArea={cropArea}
             imageSize={imageSize}
             bgProcessing={bgProcessing}
-            loadingMsgIndex={loadingMsgIndex}
+            bgProgress={bgProgress}
+            bgProgressMessage={bgProgressMessage}
           />
 
           {/* Result Alerts */}
