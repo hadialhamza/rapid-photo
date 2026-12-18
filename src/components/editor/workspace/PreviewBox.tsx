@@ -29,7 +29,7 @@ export const PreviewBox = React.memo(function PreviewBox({
   bgProgressMessage,
 }: PreviewBoxProps) {
   return (
-    <div className="relative h-120 w-full rounded-2xl border border-border bg-surface overflow-hidden shadow-inner">
+    <div className="relative h-100 w-full rounded-2xl border border-border bg-surface overflow-hidden shadow-inner">
       {previewSrc ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img

@@ -100,7 +100,7 @@ export function UploadZone({ onImageLoaded, className }: UploadZoneProps) {
         onDragLeave={() => setIsDragOver(false)}
         onDrop={handleDrop}
         className={cn(
-          "relative flex flex-col items-center justify-center gap-4 rounded-3xl border-2 border-dashed p-8 transition-all duration-300 min-h-[400px]",
+          "relative flex flex-col items-center justify-center gap-4 rounded-3xl border-2 border-dashed p-8 transition-all duration-300 h-100",
           isDragOver
             ? "border-primary bg-primary/5 scale-[1.01]"
             : "border-border bg-surface hover:border-border-hover hover:bg-elevated",

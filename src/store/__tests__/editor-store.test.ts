@@ -64,7 +64,7 @@ describe("useEditorStore background removal state", () => {
         bgProgressMessage: "Removing background...",
         isEnhanced: true,
         isSmoothed: true,
-        manualAdjustments: { brightness: 20, contrast: -10, sharpness: 40 },
+        manualAdjustments: { brightness: 20, contrast: -10 },
       });
 
       useEditorStore.getState().resetEditor();
@@ -101,12 +101,10 @@ describe("useEditorStore background removal state", () => {
 
     store.setManualAdjustment("brightness", 25);
     store.setManualAdjustment("contrast", -15);
-    store.setManualAdjustment("sharpness", 60);
 
     expect(useEditorStore.getState().manualAdjustments).toEqual({
       brightness: 25,
       contrast: -15,
-      sharpness: 60,
     });
 
     store.resetManualAdjustments();

@@ -19,7 +19,6 @@ interface AdjustmentControlConfig {
 const ADJUSTMENT_CONTROLS: AdjustmentControlConfig[] = [
   { key: "brightness", label: "Brightness", min: -50, max: 50, signed: true },
   { key: "contrast", label: "Contrast", min: -50, max: 50, signed: true },
-  { key: "sharpness", label: "Sharpness", min: 0, max: 100, signed: false },
 ];
 
 interface ManualAdjustmentsPanelProps {
@@ -38,9 +37,9 @@ export function ManualAdjustmentsPanel({
   const canReset = !disabled && hasManualAdjustments(adjustments);
 
   return (
-    <div className="space-y-4 rounded-xl border border-border bg-surface p-4">
+    <div className="space-y-3 rounded-xl border border-border bg-surface p-3">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-foreground">
+        <h4 className="text-xs font-semibold text-foreground">
           Manual Adjustments
         </h4>
         <button

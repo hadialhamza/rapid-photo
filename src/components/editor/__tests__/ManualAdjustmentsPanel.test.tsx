@@ -8,22 +8,21 @@ import { DEFAULT_MANUAL_ADJUSTMENTS } from "@/lib/engine/manual-adjustments";
 afterEach(cleanup);
 
 describe("ManualAdjustmentsPanel", () => {
-  it("renders brightness, contrast, and sharpness sliders with current values", () => {
+  it("renders brightness and contrast sliders with current values", () => {
     render(
       <ManualAdjustmentsPanel
-        adjustments={{ brightness: 15, contrast: -10, sharpness: 30 }}
+        adjustments={{ brightness: 15, contrast: -10 }}
         onChange={vi.fn()}
         onReset={vi.fn()}
       />
     );
 
+    expect(screen.getAllByRole("slider")).toHaveLength(2);
     expect(screen.getByRole("slider", { name: /brightness/i })).toHaveValue("15");
     expect(screen.getByRole("slider", { name: /contrast/i })).toHaveValue("-10");
-    expect(screen.getByRole("slider", { name: /sharpness/i })).toHaveValue("30");
 
     expect(screen.getByText("+15")).toBeInTheDocument();
     expect(screen.getByText("-10")).toBeInTheDocument();
-    expect(screen.getByText("30")).toBeInTheDocument();
   });
 
   it("calls onChange with key and numeric value when slider changes", () => {
@@ -41,10 +40,10 @@ describe("ManualAdjustmentsPanel", () => {
     });
     expect(onChange).toHaveBeenCalledWith("brightness", 20);
 
-    fireEvent.change(screen.getByRole("slider", { name: /sharpness/i }), {
-      target: { value: "45" },
+    fireEvent.change(screen.getByRole("slider", { name: /contrast/i }), {
+      target: { value: "-15" },
     });
-    expect(onChange).toHaveBeenCalledWith("sharpness", 45);
+    expect(onChange).toHaveBeenCalledWith("contrast", -15);
   });
 
   it("disables Reset at defaults and calls onReset when clicked with changes", () => {
@@ -61,7 +60,7 @@ describe("ManualAdjustmentsPanel", () => {
 
     rerender(
       <ManualAdjustmentsPanel
-        adjustments={{ brightness: 10, contrast: 0, sharpness: 0 }}
+        adjustments={{ brightness: 10, contrast: 0 }}
         onChange={vi.fn()}
         onReset={onReset}
       />
@@ -76,7 +75,7 @@ describe("ManualAdjustmentsPanel", () => {
   it("disables all sliders and reset button when disabled prop is true", () => {
     render(
       <ManualAdjustmentsPanel
-        adjustments={{ brightness: 10, contrast: 5, sharpness: 20 }}
+        adjustments={{ brightness: 10, contrast: 5 }}
         onChange={vi.fn()}
         onReset={vi.fn()}
         disabled

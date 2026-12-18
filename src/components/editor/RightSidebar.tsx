@@ -40,12 +40,12 @@ export function RightSidebar({
   const controlsDisabled = !croppedImageUrl || bgProcessing;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <section className={controlsDisabled ? "opacity-60 pointer-events-none" : ""}>
-        <h3 className="text-xs font-semibold uppercase text-muted mb-3">
+        <h3 className="text-xs font-semibold uppercase text-muted mb-2">
           Auto Adjustments
         </h3>
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2">
           <EnhanceToggle
             isEnhanced={isEnhanced}
             onToggle={onToggleEnhance}
@@ -60,7 +60,7 @@ export function RightSidebar({
       </section>
 
       <section>
-        <h3 className="text-xs font-semibold uppercase text-muted mb-3">
+        <h3 className="text-xs font-semibold uppercase text-muted mb-2">
           Fine Tune
         </h3>
         <ManualAdjustmentsPanel
@@ -69,14 +69,9 @@ export function RightSidebar({
           onReset={onResetManualAdjustments}
           disabled={controlsDisabled}
         />
-        {!croppedImageUrl && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Crop your photo to unlock adjustments and export.
-          </p>
-        )}
       </section>
 
-      <section className="pt-4 border-t border-border/50">
+      <section className="pt-2 border-t border-border/50">
         <Button
           className="w-full"
           disabled={controlsDisabled}
