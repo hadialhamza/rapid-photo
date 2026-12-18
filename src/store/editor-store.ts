@@ -2,6 +2,10 @@ import { create } from "zustand";
 import { PhotoFormat, SUPPORTED_FORMATS } from "@/lib/constants/photo-formats";
 import type { FaceDetectionResult } from "@/lib/engine/face-detector";
 import type { CropArea } from "@/lib/engine/smart-crop";
+import {
+  DEFAULT_MANUAL_ADJUSTMENTS,
+  type ManualAdjustments,
+} from "@/lib/engine/manual-adjustments";
 
 export type EditorStep =
   | "upload"
@@ -44,6 +48,7 @@ interface EditorState {
   isEnhancing: boolean;
   isSmoothed: boolean;
   isSmoothing: boolean;
+  manualAdjustments: ManualAdjustments;
 
   // Actions
   setSelectedFormat: (format: PhotoFormat) => void;
@@ -65,6 +70,8 @@ interface EditorState {
   setIsEnhancing: (isEnhancing: boolean) => void;
   setIsSmoothed: (isSmoothed: boolean) => void;
   setIsSmoothing: (isSmoothing: boolean) => void;
+  setManualAdjustment: (key: keyof ManualAdjustments, value: number) => void;
+  resetManualAdjustments: () => void;
   resetEditor: () => void;
 }
 
@@ -93,6 +100,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   isEnhancing: false,
   isSmoothed: false,
   isSmoothing: false,
+  manualAdjustments: { ...DEFAULT_MANUAL_ADJUSTMENTS },
 
   setSelectedFormat: (format) => set({ selectedFormat: format }),
   setStep: (step) => set({ step }),
@@ -117,6 +125,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setIsEnhancing: (isEnhancing) => set({ isEnhancing }),
   setIsSmoothed: (isSmoothed) => set({ isSmoothed }),
   setIsSmoothing: (isSmoothing) => set({ isSmoothing }),
+  setManualAdjustment: (key, value) =>
+    set((state) => ({
+      manualAdjustments: { ...state.manualAdjustments, [key]: value },
+    })),
+  resetManualAdjustments: () =>
+    set({ manualAdjustments: { ...DEFAULT_MANUAL_ADJUSTMENTS } }),
 
   resetEditor: () => {
     const { uploadedImageUrl, croppedImageUrl, unenhancedImageUrl, finalImageUrl } = get();
@@ -143,6 +157,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       bgProgressMessage: DEFAULT_BG_PROGRESS_MESSAGE,
       isEnhanced: false,
       isSmoothed: false,
+      manualAdjustments: { ...DEFAULT_MANUAL_ADJUSTMENTS },
     });
   },
 }));

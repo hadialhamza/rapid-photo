@@ -25,10 +25,6 @@ interface EditorMainProps {
   bgProcessing: boolean;
   bgProgress: number;
   bgProgressMessage: string;
-  isEnhanced: boolean;
-  isSmoothed: boolean;
-  finalImageUrl: string | null;
-  unenhancedImageUrl: string | null;
   handleImageLoaded: (file: File, url: string) => void;
   handleCropComplete: (area: Area) => void;
   handleStartOver: () => void;
@@ -49,10 +45,6 @@ export function EditorMain({
   bgProcessing,
   bgProgress,
   bgProgressMessage,
-  isEnhanced,
-  isSmoothed,
-  finalImageUrl,
-  unenhancedImageUrl,
   handleImageLoaded,
   handleCropComplete,
   handleStartOver,
@@ -76,11 +68,7 @@ export function EditorMain({
           <PreviewBox
             step={step}
             previewSrc={previewSrc}
-            unenhancedImageUrl={unenhancedImageUrl}
             croppedImageUrl={croppedImageUrl}
-            finalImageUrl={finalImageUrl}
-            isEnhanced={isEnhanced}
-            isSmoothed={isSmoothed}
             faceResult={faceResult}
             cropArea={cropArea}
             imageSize={imageSize}

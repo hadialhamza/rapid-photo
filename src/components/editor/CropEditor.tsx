@@ -5,6 +5,7 @@ import Cropper from "react-easy-crop";
 import type { Area, Point } from "react-easy-crop";
 import type { CropArea } from "@/lib/engine/smart-crop";
 import { Button } from "@/components/ui/Button";
+import { RangeSlider } from "@/components/ui/RangeSlider";
 import { RotateCcw, Check, ZoomIn, ZoomOut, X } from "lucide-react";
 
 interface CropEditorProps {
@@ -101,14 +102,14 @@ export function CropEditor({
       <div className="space-y-4 bg-surface p-4 rounded-xl border border-border">
         <div className="flex items-center gap-4">
           <ZoomOut className="h-4 w-4 text-muted" />
-          <input
-            type="range"
+          <RangeSlider
             min={0.5}
             max={5}
             step={0.1}
             value={zoom}
+            aria-label="Zoom"
             onChange={(e) => setZoom(Number(e.target.value))}
-            className="flex-1 accent-primary"
+            className="flex-1"
           />
           <ZoomIn className="h-4 w-4 text-muted" />
           <span className="text-xs font-mono text-muted w-8">
